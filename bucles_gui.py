@@ -290,3 +290,6 @@ root.bind("<Return>", lambda e: intentar_login())
 
 entry_usuario.focus()
 root.mainloop()
+
+def funcionPrueba():
+    print("este archivo .py esta siendo alterado")
