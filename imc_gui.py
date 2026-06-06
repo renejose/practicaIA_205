@@ -16,8 +16,14 @@ ERROR_FG     = "#ff6b6b"
 # ── Lógica del algoritmo original ──────────────────────────────────────────────
 def calcular_area():
     try:
-        base   = float(entry_base.get())
-        altura = float(entry_altura.get())
+        base_val = entry_base.get().strip()
+        altura_val = entry_altura.get().strip()
+        
+        if not base_val or not altura_val:
+            raise ValueError("Por favor ingrese ambos valores.")
+            
+        base   = float(base_val)
+        altura = float(altura_val)
 
         if base <= 0 or altura <= 0:
             raise ValueError("Los valores deben ser mayores que cero.")
@@ -31,12 +37,18 @@ def calcular_area():
             bg=SUCCESS_BG,
         )
         frame_resultado.config(bg=SUCCESS_BG)
+        canvas_triangulo.config(bg=SUCCESS_BG)
+        
+        # Dibujar triángulo dinámico
+        dibujar_triangulo(base, altura)
 
     except ValueError as e:
-        msg = str(e) if "mayores" in str(e) else "Por favor ingrese valores numéricos válidos."
+        msg = str(e) if ("mayores" in str(e) or "ambos" in str(e)) else "Por favor ingrese valores numéricos válidos."
         messagebox.showerror("Error de entrada", msg)
         lbl_resultado.config(text="— ingrese valores —", fg=TEXT_MUTED, bg=BG_CARD)
         frame_resultado.config(bg=BG_CARD)
+        canvas_triangulo.config(bg=BG_CARD)
+        canvas_triangulo.delete("all")
 
 
 def limpiar():
@@ -44,7 +56,55 @@ def limpiar():
     entry_altura.delete(0, tk.END)
     lbl_resultado.config(text="— ingrese valores —", fg=TEXT_MUTED, bg=BG_CARD)
     frame_resultado.config(bg=BG_CARD)
+    canvas_triangulo.config(bg=BG_CARD)
+    canvas_triangulo.delete("all")
     entry_base.focus()
+
+
+# Validación para permitir solo números flotantes válidos en tiempo real
+def validar_entrada(nuevo_texto):
+    if nuevo_texto == "":
+        return True
+    if nuevo_texto.count('.') > 1:
+        return False
+    return all(c.isdigit() or c == '.' for c in nuevo_texto)
+
+
+# Función para graficar el triángulo proporcionalmente en el lienzo
+def dibujar_triangulo(base, altura):
+    canvas_triangulo.delete("all")
+    
+    canvas_w = 200
+    canvas_h = 100
+    margen = 10
+    
+    max_w = canvas_w - 2 * margen
+    max_h = canvas_h - 2 * margen
+    
+    # Calcular escala para mantener proporción y caber en el Canvas
+    escala = min(max_w / base, max_h / altura)
+    
+    dibujo_w = base * escala
+    dibujo_h = altura * escala
+    
+    x_offset = (canvas_w - dibujo_w) / 2
+    y_offset = (canvas_h - dibujo_h) / 2
+    
+    # Coordenadas de un triángulo isósceles representativo
+    x1 = x_offset + dibujo_w / 2
+    y1 = y_offset
+    
+    x2 = x_offset
+    y2 = y_offset + dibujo_h
+    
+    x3 = x_offset + dibujo_w
+    y3 = y_offset + dibujo_h
+    
+    # Dibujar contorno y relleno
+    canvas_triangulo.create_polygon(
+        x1, y1, x2, y2, x3, y3,
+        fill="#3c3474", outline=ACCENT, width=2
+    )
 
 
 # ── Efectos hover en botones ───────────────────────────────────────────────────
@@ -60,12 +120,14 @@ root.title("Área del Triángulo")
 root.resizable(False, False)
 root.configure(bg=BG_DARK)
 
-# Centrar ventana
-WIN_W, WIN_H = 420, 560
+# Centrar ventana y registrar validador de entradas
+WIN_W, WIN_H = 420, 660
 root.update_idletasks()
 x = (root.winfo_screenwidth()  - WIN_W) // 2
 y = (root.winfo_screenheight() - WIN_H) // 2
 root.geometry(f"{WIN_W}x{WIN_H}+{x}+{y}")
+
+validador = root.register(validar_entrada)
 
 # ── Encabezado ─────────────────────────────────────────────────────────────────
 frame_header = tk.Frame(root, bg=BG_DARK, pady=16)
@@ -105,7 +167,9 @@ def make_input(parent, label_text):
         bg=ENTRY_BG, fg=TEXT_LIGHT,
         insertbackground=TEXT_LIGHT,
         relief="flat", bd=10,
-        justify="center"
+        justify="center",
+        validate="key",
+        validatecommand=(validador, "%P")
     )
     entry.pack(fill="x", ipady=6, pady=(0, 14))
     return entry
@@ -160,8 +224,16 @@ lbl_resultado = tk.Label(
 )
 lbl_resultado.pack(fill="x")
 
-# Permitir calcular con Enter
-root.bind("<Return>", lambda e: calcular_area())
+# Lienzo para dibujar el triángulo dinámico
+canvas_triangulo = tk.Canvas(
+    frame_resultado, width=200, height=100,
+    bg=BG_CARD, highlightthickness=0
+)
+canvas_triangulo.pack(pady=(12, 0))
+
+# Flujo de teclado inteligente
+entry_base.bind("<Return>", lambda e: entry_altura.focus())
+entry_altura.bind("<Return>", lambda e: calcular_area())
 
 entry_base.focus()
 root.mainloop()
